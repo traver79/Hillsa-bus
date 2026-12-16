@@ -2,13 +2,13 @@
 <html lang="ca">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#1a1a2e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Hillsa Bus">
   <link rel="manifest" href="manifest.json">
-  <title>🚌 Hillsa — BCN → St. Sadurní</title>
+  <title>🚌 Hillsa — BCN ↔ St. Sadurní</title>
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -17,7 +17,7 @@
       --card2: #1e1e35;
       --accent: #f0c040;
       --text: #f0ede8;
-      --muted: #7a7a9a;
+      --muted: #b7b7cf;
       --border: rgba(255,255,255,0.07);
       --green: #4ade80;
       --red: #f87171;
@@ -328,7 +328,7 @@
     .modal-sub { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
     .modal-time-big {
       font-family: 'Space Mono', monospace;
-      font-size: 56px;
+      font-size: clamp(26px,8vw,38px);
       color: var(--accent);
       text-align: center;
       margin: 10px 0 16px;
@@ -430,6 +430,25 @@
       color: var(--muted); font-size: 15px;
     }
     .empty-state .icon { font-size: 52px; margin-bottom: 14px; }
+  
+    [hidden]{display:none!important}
+    .controls{padding:16px 16px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .controls>*{min-width:0;background:var(--card2);border:1px solid #44445e;color:var(--text);border-radius:12px;padding:10px 6px;font:inherit;min-height:44px;color-scheme:dark}
+    #swap,#mode{grid-column:span 2}
+    #swap{font-weight:bold;font-size:18px;color:var(--accent)}
+    #notice,.help{padding:10px 18px 0;color:var(--muted);font-size:15px;line-height:1.5}
+    a{color:var(--accent)}
+    button{cursor:pointer}
+    .bus-row{width:100%;color:inherit;text-align:left;font:inherit}
+    .bus-row.past{opacity:1;cursor:default}
+    .bus-mid{font-size:17px}
+    .bus-duration,.last-updated,.alarm-item-sub,.section-header-text{font-size:15px}
+    .next-label{letter-spacing:1px}
+    .modal{max-height:95dvh;overflow:auto}
+    .alarm-opt{color:inherit}
+    .modal-overlay:not(.open){visibility:hidden}
+    .toast{max-width:95vw;white-space:normal}
+    @media(max-width:370px){.bus-row{padding:12px 8px;gap:6px}.bus-depart{font-size:23px;min-width:0}.next-row2{flex-wrap:wrap}.alarm-options{gap:4px}.alarm-opt{padding:12px 2px}}
   </style>
 </head>
 <body>
@@ -438,7 +457,7 @@
   <header>
     <div>
       <div class="logo">🚌 <span>Hillsa</span> Bus</div>
-      <div class="route-label">BCN → St. Sadurní d'Anoia</div>
+      <div class="route-label">Exprés.cat · e18</div>
     </div>
     <div class="clock">
       <div class="clock-time" id="live-time">--:--:--</div>
@@ -449,6 +468,20 @@
   <!-- PAGE HORARIS -->
   <div class="page active" id="page-horaris">
 
+    <div class="controls">
+      <button id="swap" aria-label="Canvia el sentit"></button>
+      <button id="today">Avui</button>
+      <input type="date" id="day" aria-label="Dia del viatge">
+      <select id="mode" aria-label="Tipus de servei">
+        <option value="auto">Calendari automàtic</option>
+        <option value="school">Feiner lectiu</option>
+        <option value="work">Feiner no lectiu</option>
+        <option value="holiday">Dissabte o festiu</option>
+        <option value="august">Feiner d’agost</option>
+      </select>
+    </div>
+    <div id="notice" role="status"></div>
+    <button id="tomorrow" class="btn-primary" style="width:calc(100% - 32px);margin:14px 16px" hidden>Veure el dia següent →</button>
     <div class="next-bus-card">
       <div class="next-label">Proper autobús</div>
       <div class="next-time" id="next-time-display">--:--</div>
@@ -467,7 +500,7 @@
     </div>
     <div class="schedule-list" id="list-upcoming"></div>
 
-    <div class="past-divider" onclick="togglePast()">
+    <div class="past-divider" role="button" tabindex="0" onkeydown="if(event.key==='Enter')togglePast()" onclick="togglePast()">
       <div class="past-divider-line"></div>
       <div class="past-divider-text">Serveis anteriors</div>
       <div class="past-toggle" id="past-toggle-btn">▼ veure</div>
@@ -477,7 +510,7 @@
       <div class="schedule-list" id="list-past" style="padding-bottom:8px"></div>
     </div>
 
-    <div class="last-updated" id="last-updated"></div>
+    <div class="help">Horaris previstos · Hora de Barcelona<br><a href="https://hillsabus.com/linia-express/" target="_blank" rel="noopener">Horari oficial de Hillsa ↗</a> · <a href="tel:+34938912561">93 891 25 61</a></div>
   </div>
 
   <!-- PAGE ALARMES -->
@@ -486,7 +519,7 @@
       <div class="section-header-text">Les meves alarmes</div>
       <div class="section-line"></div>
     </div>
-    <div class="alarm-list" id="alarm-list"></div>
+    <p class="help">Mantén l’app oberta i activa per rebre els avisos.</p><div class="alarm-list" id="alarm-list"></div>
   </div>
 
 </div>
@@ -508,245 +541,195 @@
     <div class="modal-title">⏰ Configurar alarma</div>
     <div class="modal-sub">Barcelona → Sant Sadurní d'Anoia</div>
     <div class="modal-time-big" id="modal-time">--:--</div>
-    <div class="alarm-label">Avisar-me amb antelació:</div>
+    <div class="alarm-label">Mantén l’app oberta i activa. Avisa’m abans:</div>
     <div class="alarm-options">
-      <div class="alarm-opt selected" data-mins="5">5 min</div>
-      <div class="alarm-opt" data-mins="10">10 min</div>
-      <div class="alarm-opt" data-mins="15">15 min</div>
-      <div class="alarm-opt" data-mins="30">30 min</div>
+      <button class="alarm-opt selected" data-mins="5">5 min</button>
+      <button class="alarm-opt" data-mins="10">10 min</button>
+      <button class="alarm-opt" data-mins="15">15 min</button>
+      <button class="alarm-opt" data-mins="30">30 min</button>
     </div>
     <button class="btn-primary" onclick="confirmAlarm()">✓ Activar alarma</button>
     <button class="btn-secondary" onclick="closeModalAll()">Cancel·lar</button>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" role="status" id="toast"></div>
 
 <script>
-const SCHEDULE = [
-  ['06:45','07:15'],['07:20','08:00'],['07:30','08:15'],
-  ['08:00','08:45'],['08:45','09:30'],['09:15','10:00'],
-  ['09:30','10:15'],['09:45','10:30'],['10:30','11:15'],
-  ['12:15','13:00'],['12:30','13:15'],['13:30','14:15'],
-  ['14:30','15:15'],['15:00','15:45'],['15:30','16:15'],
-  ['16:00','16:45'],['16:30','17:15'],['17:00','17:45'],
-  ['17:30','18:15'],['18:00','18:45'],['18:15','19:00'],
-  ['19:00','19:45'],['19:30','20:15'],['20:30','21:15'],
-  ['21:15','22:00'],
-];
-
-let selectedBus = null;
-let modalBusIdx = null;
-let selectedMins = 5;
-let alarms = [];
-let alarmTimers = [];
-let pastOpen = false;
-
-try { alarms = JSON.parse(localStorage.getItem('hillsa_alarms') || '[]'); } catch(e) {}
-
-function timeToMins(str) {
-  const [h,m] = str.split(':').map(Number);
-  return h * 60 + m;
+// Hillsa e18, taules del 31/07/2026. Minuts de trajecte si difereixen de 45.
+// https://hillsabus.com/wp-content/uploads/2026/07/e18-31-07-2026-1.pdf
+const routes = ['Barcelona → Sant Sadurní', 'Sant Sadurní → Barcelona'];
+const tables = {
+  work: [
+    '0645/30 0720/40 0730 0800 0845 0915 0930 0945 1030 1215 1230 1330 1430 1500* 1530 1600 1630 1700 1730 1800* 1815 1900 1930 2030 2115',
+    '0540/65 0615 0630 0630/60 0645 0700 0730 0745 0815 0830 0900 1000 1130 1200 1340 1400* 1430 1500 1530 1600 1630 1700* 1715 1800 1815 1930 2015'
+  ],
+  august: [
+    '0720/40 0730 0800 0915 0930 1030 1215 1330 1430 1530 1630 1700 1730 1815 1930 2030',
+    '0540/65 0630 0645 0700 0730 0815 0900 1000 1200 1340 1430 1530 1600 1630 1815 1930'
+  ],
+  holiday: ['1000 1400 1900 2000 2100','0900 1300 1800 1900 2000']
+};
+const labels = {school:'Feiner lectiu',work:'Feiner no lectiu',holiday:'Dissabte o festiu',august:'Feiner d’agost',closed:'Nadal · Sense servei',pm:'Només tarda'};
+const holidays = new Set(('2026-04-03 2026-04-06 2026-05-25 2027-03-26 2027-03-29 2027-05-17').split(' '));
+function calendar(day) {
+  const md = day.slice(5);
+  if (md==='12-25') return 'closed';
+  if (['01-01','12-26'].includes(md)) return 'pm';
+  if ([0,6].includes(new Date(day).getUTCDay()) || holidays.has(day) ||
+    '01-06 05-01 06-24 08-15 09-11 09-24 10-12 11-01 12-06 12-08'.split(' ').includes(md)) return 'holiday';
+  if (md.startsWith('08')) return 'august';
+  if (md>='12-22'||md<='01-07'||(md>='06-22'&&md<'09-08')||
+    (day>='2027-03-20'&&day<='2027-03-29')||(day>='2026-03-28'&&day<='2026-04-06')) return 'work';
+  return 'school';
 }
-function currentMins() {
-  const n = new Date();
-  return n.getHours() * 60 + n.getMinutes();
+const pad = n => String(n).padStart(2,'0');
+const hm = m => pad(Math.floor(m/60))+':'+pad(m%60);
+function services(day,dir,mode='auto') {
+  const kind = mode==='auto'?calendar(day):mode;
+  if (kind==='closed') return [];
+  const key = kind==='pm'?'holiday':kind==='school'?'work':kind;
+  return tables[key][dir].split(' ').map(code=>{
+    const start = Number(code.slice(0,2))*60+Number(code.slice(2,4));
+    const duration = Number(code.split('/')[1]||45);
+    const school = code.endsWith('*');
+    const note = school?'Només lectius':duration>=60?'Via Gelida':'';
+    return {day,dir,start,duration,school,note,dep:hm(start),arr:hm(start+duration),id:[day,dir,start,duration].join('-')};
+  }).filter(b=>(!b.school||kind==='school')&&(kind!=='pm'||b.start>=900));
 }
-function minsUntil(t) { return timeToMins(t) - currentMins(); }
-
-function formatDay(d) {
-  const days = ['Diumenge','Dilluns','Dimarts','Dimecres','Dijous','Divendres','Dissabte'];
-  const months = ['gen','feb','mar','abr','mai','jun','jul','ago','set','oct','nov','des'];
-  return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+const $ = id=>document.getElementById(id);
+const one = selector=>document.querySelector(selector);
+const clock = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',dateStyle:'short',timeStyle:'medium'});
+const dateLabel = day=>new Date(day).toLocaleDateString('ca-ES',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+function now() {
+  const [day,time]=clock.format(new Date()).split(' ');
+  return {day,time,m:Number(time.slice(0,2))*60+Number(time.slice(3,5))};
 }
-
-function updateClock() {
-  const n = new Date();
-  const pad = x => String(x).padStart(2,'0');
-  document.getElementById('live-time').textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
-  document.getElementById('live-date').textContent = formatDay(n);
-}
-
+let dir=0, follow=true, selected, alarms=[], last='';
+try { alarms=JSON.parse(localStorage.getItem('hillsa_v2')||'[]').filter(a=>Number.isInteger(a.at)&&[0,1].includes(a.dir)); } catch {}
 function render() {
-  const upcoming = SCHEDULE.filter(([dep]) => minsUntil(dep) > -1);
-  const past     = SCHEDULE.filter(([dep]) => minsUntil(dep) <= -1);
-  const nextBus  = upcoming[0] || null;
-
-  // Hero
-  if (nextBus) {
-    document.getElementById('next-time-display').textContent = nextBus[0];
-    document.getElementById('next-arrive').textContent = nextBus[1];
-    document.getElementById('next-mins').textContent = minsUntil(nextBus[0]);
-    selectedBus = nextBus;
-  } else {
-    document.getElementById('next-time-display').textContent = 'Fi dia';
-    document.getElementById('next-arrive').textContent = '--';
-    document.getElementById('next-mins').textContent = '--';
-    selectedBus = null;
-  }
-
-  // Upcoming
-  const upEl = document.getElementById('list-upcoming');
-  upEl.innerHTML = '';
-  upcoming.forEach((bus, i) => upEl.appendChild(buildRow(bus, SCHEDULE.indexOf(bus), i === 0, false)));
-
-  // Past (reversed: most recent first)
-  const pastEl = document.getElementById('list-past');
-  pastEl.innerHTML = '';
-  [...past].reverse().forEach(bus => pastEl.appendChild(buildRow(bus, SCHEDULE.indexOf(bus), false, true)));
-
-  // Reopen past if it was open
-  if (pastOpen) {
-    const sec = document.getElementById('past-section');
-    sec.style.maxHeight = sec.scrollHeight + 500 + 'px';
-  }
-
-  // Timestamp
-  const n = new Date();
-  const pad = x => String(x).padStart(2,'0');
-  document.getElementById('last-updated').textContent =
-    `Actualitzat: ${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
-}
-
-function buildRow(bus, schedIdx, isNext, isPast) {
-  const [dep, arr] = bus;
-  const mins = minsUntil(dep);
-  const hasAlarm = alarms.find(a => a.dep === dep);
-
-  const row = document.createElement('div');
-  row.className = `bus-row${isNext ? ' next-highlight' : ''}${isPast ? ' past' : ''}`;
-  row.onclick = () => openAlarmModal(schedIdx);
-
-  const minsLabel = (!isPast && mins <= 90)
-    ? `<div class="bus-mins-away">en ${mins} min</div>` : '';
-
-  row.innerHTML = `
-    <div class="bus-depart">${dep}</div>
-    <div class="bus-mid">
-      <div class="bus-arrow">→ St. Sadurní</div>
-      <div class="bus-arrive-text">${arr}</div>
-      ${minsLabel}
-    </div>
-    <div class="bus-right">
-      <div class="bus-duration">~45'</div>
-      <div class="alarm-icon${hasAlarm ? ' set' : ''}">${hasAlarm ? '⏰' : '🔔'}</div>
-    </div>
-  `;
-  return row;
-}
-
-function togglePast() {
-  pastOpen = !pastOpen;
-  const sec = document.getElementById('past-section');
-  const btn = document.getElementById('past-toggle-btn');
-  sec.style.maxHeight = pastOpen ? sec.scrollHeight + 500 + 'px' : '0';
-  btn.textContent = pastOpen ? '▲ amagar' : '▼ veure';
-}
-
-function openAlarmModal(idx) {
-  const bus = idx === 'next' ? selectedBus : SCHEDULE[idx];
-  modalBusIdx = idx === 'next' ? SCHEDULE.indexOf(selectedBus) : idx;
-  if (!bus) return;
-  document.getElementById('modal-time').textContent = bus[0];
-  document.getElementById('modal').classList.add('open');
-}
-function closeModalOutside(e) {
-  if (e.target === document.getElementById('modal')) closeModalAll();
-}
-function closeModalAll() {
-  document.getElementById('modal').classList.remove('open');
-}
-
-document.querySelectorAll('.alarm-opt').forEach(opt => {
-  opt.onclick = () => {
-    document.querySelectorAll('.alarm-opt').forEach(o => o.classList.remove('selected'));
-    opt.classList.add('selected');
-    selectedMins = parseInt(opt.dataset.mins);
+  const n=now();
+  if (follow||!$('day').value) $('day').value=n.day;
+  const day=$('day').value, mode=$('mode').value;
+  const kind=mode==='auto'?calendar(day):mode;
+  const trips=services(day,dir,mode);
+  const cutoff=day===n.day?n.m:day<n.day?1440:-1;
+  const upcoming=trips.filter(b=>b.start>=cutoff);
+  const past=trips.filter(b=>b.start<cutoff);
+  $('swap').textContent=routes[dir]+'  ⇄';
+  $('notice').textContent=dateLabel(day)+' · '+labels[kind]+' · '+trips.length+' serveis'+
+    (mode!=='auto'?' · Consulta manual, sense alarmes.':kind==='pm'?' · Sortida de migdia pendent de confirmar amb Hillsa: '+(dir?'13:00 → 13:45':'14:00 → 14:45')+'.':
+    !/^202[67]-/.test(day)?' · Calendari orientatiu. Confirma els festius.':kind==='school'?' · Comprova els dies de lliure disposició.':'');
+  const next=upcoming[0];
+  $('tomorrow').hidden=!!next;
+  $('tomorrow').textContent=(trips.length?'Fi del servei · ':'')+'Veure el dia següent →';
+  $('tomorrow').onclick=()=>{
+    follow=false;
+    $('day').stepUp();
+    $('mode').value='auto';
+    change();
   };
+  one('.next-bus-card').hidden=!next;
+  if(next){
+    one('.next-label').textContent=day===n.day?'Proper autobús':'Primera sortida · '+dateLabel(day);
+    $('next-time-display').textContent=next.dep;
+    $('next-arrive').textContent=next.arr;
+    one('.countdown').textContent=(day===n.day?'En '+(next.start-n.m)+' min':'')+(next.note?' · '+next.note:'');
+    const btn=one('.alarm-btn-hero');
+    btn.hidden=mode!=='auto'||next.start-cutoff<=5;
+    btn.onclick=()=>openAlarm(next);
+    btn.textContent=alarms.some(a=>a.id===next.id)?'Modificar alarma':'＋ Posar alarma';
+  }
+  one('#page-horaris .section-header').hidden=!next;
+  one('#page-horaris .section-header-text').textContent='Sortida → Arribada';
+  one('.past-divider').hidden=!past.length;
+  $('list-upcoming').replaceChildren(...upcoming.map(b=>row(b,b===next,mode==='auto'&&b.start-cutoff>5,false)));
+  $('list-past').replaceChildren(...past.map(b=>row(b,false,false,true)));
+  renderAlarmList();
+}
+function row(b,first,active,past){
+  const el=document.createElement(active?'button':'div');
+  el.className='bus-row'+(first?' next-highlight':'')+(past?' past':'');
+  if(active) el.onclick=()=>openAlarm(b);
+  el.innerHTML='<span class="bus-depart">'+b.dep+'</span><span class="bus-mid">→ '+b.arr+
+    (b.note?'<br><small>'+b.note+'</small>':'')+'</span><span class="bus-duration">'+b.duration+' min</span>'+
+    (active?'<span aria-label="Alarma">'+(alarms.some(a=>a.id===b.id)?'⏰':'＋')+'</span>':'');
+  return el;
+}
+function togglePast(){
+  const sec=$('past-section'), open=sec.style.maxHeight==='0px';
+  sec.style.maxHeight=open?'none':'0px';
+  $('past-toggle-btn').textContent=open?'▲ amagar':'▼ veure';
+}
+function change(){
+  $('past-section').style.maxHeight='0px';
+  $('past-toggle-btn').textContent='▼ veure';
+  render();
+}
+$('swap').onclick=()=>{dir=1-dir;change()};
+$('day').onchange=()=>{follow=!$('day').value;change()};
+$('today').onclick=()=>{follow=true;$('mode').value='auto';change()};
+$('mode').onchange=change;
+function openAlarm(b){
+  selected=b;one('.alarm-label').textContent='Mantén l’app oberta i activa. Avisa’m abans:';
+  one('.modal-sub').textContent=routes[b.dir]+' · '+dateLabel(b.day);
+  $('modal-time').textContent=b.dep+' → '+b.arr;
+  $('modal').classList.add('open');
+  one('.alarm-opt').click();
+}
+function closeModalAll(){ $('modal').classList.remove('open'); }
+function closeModalOutside(e){ if(e.target===$('modal'))closeModalAll(); }
+document.onkeydown=e=>{if(e.key==='Escape')closeModalAll()};
+document.querySelectorAll('.alarm-opt').forEach(opt=>opt.onclick=()=>{
+  one('.alarm-opt.selected').classList.remove('selected');
+  opt.classList.add('selected');
 });
-
-function confirmAlarm() {
-  const bus = SCHEDULE[modalBusIdx];
-  if (!bus) return;
-  const [dep, arr] = bus;
-  const alarmMinsTotal = timeToMins(dep) - selectedMins;
-  const alarmH = Math.floor(((alarmMinsTotal % 1440) + 1440) % 1440 / 60);
-  const alarmM = ((alarmMinsTotal % 60) + 60) % 60;
-
-  alarms = alarms.filter(a => a.dep !== dep);
-  const alarm = { id: Date.now(), dep, arr, alarmH, alarmM, minutesBefore: selectedMins };
-  alarms.push(alarm);
-  saveAlarms();
-  scheduleAlarmTimer(alarm);
+function save(){
+  try{localStorage.setItem('hillsa_v2',JSON.stringify(alarms))}catch{showToast('No es pot desar al dispositiu')}
+  render();
+}
+function confirmAlarm(){
+  const n=now(), b=selected, at=b.start-Number(one('.alarm-opt.selected').dataset.mins);
+  if(b.day<n.day||b.day===n.day&&at<=n.m){one('.alarm-label').textContent='Ja ha passat aquesta hora. Tria menys minuts.';return}
+  alarms=alarms.filter(a=>a.id!==b.id);
+  alarms.push({...b,at});
   closeModalAll();
-  const pad = x => String(x).padStart(2,'0');
-  showToast(`⏰ Alarma ${pad(alarmH)}:${pad(alarmM)} — ${selectedMins} min abans del bus`);
-  render();
-  renderAlarmList();
+  save();
+  showToast('Avís a les '+hm(at)+' · '+dateLabel(b.day));
+  if(window.Notification?.permission==='default') Notification.requestPermission().catch(()=>{});
 }
-
-function scheduleAlarmTimer(alarm) {
-  const n = new Date();
-  const nowMins = n.getHours() * 60 + n.getMinutes();
-  const alarmMins = alarm.alarmH * 60 + alarm.alarmM;
-  const diffMs = (alarmMins - nowMins) * 60000 - n.getSeconds() * 1000;
-  if (diffMs <= 0) return;
-  const t = setTimeout(() => fireAlarm(alarm), diffMs);
-  alarmTimers.push({ id: alarm.id, timer: t });
-}
-
-function fireAlarm(alarm) {
-  if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification(`🚌 Bus ${alarm.dep} — BCN→St.Sadurní`, {
-      body: `Surt en ${alarm.minutesBefore} minuts! Prepara't!`,
-    });
+function renderAlarmList(){
+  const list=$('alarm-list');
+  list.replaceChildren();
+  if(!alarms.length) list.innerHTML='<div class="empty-state">Cap alarma configurada</div>';
+  for(const a of [...alarms].sort((a,b)=>a.day.localeCompare(b.day)||a.at-b.at)){
+    const item=document.createElement('div');
+    item.className='alarm-item';
+    item.innerHTML='<div><div class="alarm-item-time"></div><div class="alarm-item-sub"></div></div><button class="alarm-delete">Eliminar</button>';
+    item.querySelector('.alarm-item-time').textContent=hm(a.at);
+    item.querySelector('.alarm-item-sub').textContent=dateLabel(a.day)+' · '+routes[a.dir]+' · '+a.dep+' → '+a.arr;
+    item.querySelector('button').onclick=()=>{alarms=alarms.filter(x=>x.id!==a.id);save()};
+    list.append(item);
   }
-  if ('vibrate' in navigator) navigator.vibrate([400, 150, 400, 150, 400]);
-  showToast(`🚌 Bus ${alarm.dep} surt en ${alarm.minutesBefore} min!`);
-  alarms = alarms.filter(a => a.id !== alarm.id);
-  saveAlarms();
-  renderAlarmList();
-  render();
 }
-
-function scheduleAllAlarms() { alarms.forEach(scheduleAlarmTimer); }
-
-function renderAlarmList() {
-  const list = document.getElementById('alarm-list');
-  if (!alarms.length) {
-    list.innerHTML = `<div class="empty-state"><div class="icon">⏰</div><div>Cap alarma configurada</div><div style="margin-top:8px;font-size:13px">Toca qualsevol bus per afegir-ne una</div></div>`;
-    return;
-  }
-  list.innerHTML = '';
-  const pad = x => String(x).padStart(2,'0');
-  [...alarms].sort((a,b) => timeToMins(a.dep) - timeToMins(b.dep)).forEach(alarm => {
-    const item = document.createElement('div');
-    item.className = 'alarm-item';
-    item.innerHTML = `
-      <div>
-        <div class="alarm-item-time">⏰ ${pad(alarm.alarmH)}:${pad(alarm.alarmM)}</div>
-        <div class="alarm-item-sub">Bus ${alarm.dep}→${alarm.arr} (${alarm.minutesBefore} min abans)</div>
-      </div>
-      <button class="alarm-delete" onclick="deleteAlarm(${alarm.id})">✕ Eliminar</button>
-    `;
-    list.appendChild(item);
-  });
+function tick(){
+  const n=now();
+  $('live-time').textContent=n.time;
+  $('live-date').textContent=dateLabel(n.day);
+  const key=n.day+n.m;
+  if(last===key)return;
+  last=key;
+  const due=alarms.filter(a=>a.day<n.day||a.day===n.day&&a.at<=n.m);
+  if(due.length){
+    alarms=alarms.filter(a=>!due.includes(a));save();
+    for(const a of due)if(a.day===n.day&&a.start>=n.m){
+      const msg=routes[a.dir]+' · '+a.dep+' → '+a.arr;
+      showToast(msg);
+      navigator.vibrate?.([400,150,400]);
+      if(window.Notification?.permission==='granted') navigator.serviceWorker?.ready.then(reg=>reg.showNotification(msg)).catch(()=>{});
+    }
+  }else render();
 }
-
-function deleteAlarm(id) {
-  alarmTimers.filter(t => t.id === id).forEach(t => clearTimeout(t.timer));
-  alarmTimers = alarmTimers.filter(t => t.id !== id);
-  alarms = alarms.filter(a => a.id !== id);
-  saveAlarms();
-  renderAlarmList();
-  render();
-  showToast('Alarma eliminada');
-}
-
-function saveAlarms() {
-  try { localStorage.setItem('hillsa_alarms', JSON.stringify(alarms)); } catch(e) {}
-}
-
 function showPage(page) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -764,21 +747,11 @@ function showToast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
 }
 
-// INIT
-updateClock();
-setInterval(updateClock, 1000);
-setInterval(render, 60000); // actualitza cada minut
-
-if ('Notification' in window && Notification.permission === 'default') {
-  Notification.requestPermission();
-}
-
-scheduleAllAlarms();
-render();
-renderAlarmList();
-
+tick();
+setInterval(tick,1000);
+document.addEventListener('visibilitychange',tick);
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(reg=>reg.update()).catch(()=>{});
 }
 </script>
 </body>
